@@ -68,7 +68,7 @@ window.EWO_CONFIG = {
      The ERP calendar is re-read on the same beat. */
 
    USER_ACCESS: {
-    "razib.hossain@epylliongroup.com": {
+    "razib.hossain_@epylliongroup.com": {
       tabs:   ["overview", "attention", "ott", "orders"],
       buyers: ["M&S", "Carhartt"],
       teams:  ["M1"],
