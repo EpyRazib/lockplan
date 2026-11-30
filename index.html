@@ -130,6 +130,10 @@
     border-radius:9px;padding:0 7px;font-size:10.5px;font-weight:600;
   }
   .tab.on .count{background:var(--gold);}
+  /* A tab this reader may not open. A rule rather than an inline style, so
+     that nothing which later sets display can bring it back. */
+  .tab[data-denied]{display:none !important;}
+  .scope-note{font-size:11px;color:var(--gold-mid);white-space:nowrap;}
 
   main{max-width:1500px;margin:0 auto;padding:18px 24px 80px;}
 
@@ -319,7 +323,7 @@
   .g-tot.fab{top:0;}
   .g-tot.sew{top:26px;}
   .g-head{position:sticky;top:52px;z-index:3;background:var(--green);color:#fff;font-size:10.5px;}
-  .g-freeze{position:sticky;left:0;z-index:2;display:flex;flex:none;background:var(--card);
+  .g-freeze{position:sticky;left:0;z-index:4;display:flex;flex:none;background:var(--card);
             border-right:2px solid var(--green);}
   .g-rest{display:flex;flex:none;background:var(--card);border-right:2px solid var(--line);}
   .g-head .g-freeze, .g-head .g-rest{background:var(--green);}
@@ -349,21 +353,25 @@
   /* Cutting input: the one date on an order's row that is a moment rather
      than a stretch, so it is marked where it falls instead of drawn as a bar.
      The halo is what lets the mark be read where it lands on top of one. */
-  .g-pcd{position:absolute;top:0;bottom:0;z-index:2;pointer-events:none;}
+  /* Below the frozen columns, which stay put while the grid scrolls under
+     them: at the same depth the mark slid out over the Buyer and EWO cells. */
+  .g-pcd{position:absolute;top:0;bottom:0;z-index:1;pointer-events:none;}
   .g-pcd::before{content:"";position:absolute;top:1px;bottom:1px;left:0;width:1px;
-                 background:var(--rust);opacity:0.5;}
+                 background:var(--green);opacity:0.65;}
+  /* The halo is the row's own background, not white: on a dark page a white
+     one turned the mark into a smudge. */
   .g-pcd i{position:absolute;top:50%;left:-4px;transform:translateY(-50%);font-style:normal;
-           font-size:11px;line-height:1;color:var(--rust);pointer-events:auto;cursor:help;
-           text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;}
+           font-size:11px;line-height:1;color:var(--green);pointer-events:auto;cursor:help;
+           text-shadow:0 0 3px var(--card),0 0 3px var(--card),0 0 2px var(--card);}
   .g-pcd b{position:absolute;top:50%;left:10px;transform:translateY(-50%);font-size:9px;
-           font-weight:600;color:var(--rust);white-space:nowrap;
-           text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;}
+           font-weight:600;color:var(--green);white-space:nowrap;
+           text-shadow:0 0 3px var(--card),0 0 3px var(--card),0 0 2px var(--card);}
   .g-legend{display:flex;gap:18px;align-items:center;margin-top:10px;font-size:11px;color:var(--ink-soft);}
   .g-legend .sw{display:inline-block;width:14px;height:9px;border-radius:2px;margin-right:6px;vertical-align:middle;}
   .g-legend .sw.fab{background:#4BA3D3;}
   .g-legend .sw.sew{background:#E8820C;}
   .g-legend .sw.today{background:var(--rust);width:3px;height:12px;}
-  .g-legend .sw.pcd{background:none;color:var(--rust);width:auto;height:auto;font-size:11px;
+  .g-legend .sw.pcd{background:none;color:var(--green);width:auto;height:auto;font-size:11px;
                     line-height:1;font-style:normal;}
   .g-legend .sw.y{background:#FFF0C2;}
   .g-legend .sw.o{background:#FFD9A8;}
@@ -444,6 +452,14 @@
      way of the figure but part of anything printed or photographed. */
   .zoom-foot{display:flex;justify-content:flex-end;padding-top:8px;}
   .zoom-ref{font-size:11px;color:var(--ink-soft);letter-spacing:0.02em;font-style:italic;}
+  /* Above anything the card is showing, including a table copied into it. */
+  .zoom-close,.zoom-share{z-index:7;}
+  .zoom-table{background:var(--card);}
+  /* A class, not an id: the table is cloned into the full-screen card with
+     its ids stripped, and an id rule would leave the copy unstyled and its
+     four columns stretched across the whole screen. */
+  .lock-matrix{table-layout:fixed;width:auto;}
+  .lock-matrix th,.lock-matrix td{width:118px;white-space:normal;}
   .share-pop{position:absolute;top:48px;right:14px;z-index:5;background:var(--card);
              border:1px solid var(--line);box-shadow:0 8px 20px rgba(0,0,0,0.14);
              padding:6px;display:none;min-width:236px;}
@@ -469,7 +485,10 @@
      are left where they are: they carry meaning -- locked, late, over
      capacity -- and a reader should not have to learn them twice. The green
      is lifted a little, because the deep one disappears into a dark page. */
+  /* Chrome draws the date field's own calendar button; without this it draws
+     a black one on a black field. */
   :root[data-theme="dark"]{
+    color-scheme: dark;
     --green:#3FA566;
     --green-mid:#57B87A;
     --green-light:#7FCF9B;
@@ -557,7 +576,7 @@
   <button class="tab" data-tab="timeline">Timeline</button>
   <button class="tab" data-tab="capacity">Capacity vs Load</button>
   <button class="tab" data-tab="ott">OTT</button>
-  <button class="tab" data-tab="delivery">Load vs Actual</button>
+  <button class="tab" data-tab="delivery">Load vs Actual [U/CON]</button>
   <button class="tab" data-tab="summary">Summary</button>
   <button class="tab" data-tab="orders">Orders</button>
 </div>
@@ -624,6 +643,7 @@
       <div class="filter-note">
         <span id="filterSummary"></span>
         <span id="activeChips"></span>
+        <span class="scope-note" id="scopeNote"></span>
       </div>
     </div>
 
@@ -688,7 +708,7 @@
         <summary>Lock target matrix</summary>
         <div class="hint" id="lockMatrixHint"></div>
         <div class="table-wrap short table-zoom" style="max-height:300px;">
-          <table id="lockMatrixTable" class="report"></table>
+          <table id="lockMatrixTable" class="report lock-matrix"></table>
         </div>
       </details>
       <div class="panel">
@@ -1149,6 +1169,7 @@ var els = {};
  "errorBox","filterGrid","searchInput","dateFieldWrap","dateFrom","dateTo","resetBtn",
  "zoomBack","zoomClose","zoomTitle","zoomHint","zoomBody","liveWrap",
  "zoomShare","sharePop","shareSheet","shareRule","shareCopyImg","shareSaveImg","shareNote",
+ "scopeNote",
  "fabLoadHint",
  "ottKpis","ottSourceNote","ottEventMs","ottDeptMs","ottStatusFilter","ottTableHint","ottTable",
  "hitTable","hitHint","hitBuyerTable","hitBuyerHint",
@@ -1808,9 +1829,138 @@ var loadInFlight = false;
    call this, including the "nothing changed" shortcut: the loading screen was
    already showing, so returning without it leaves a spinner over a dashboard
    that is perfectly fine. */
+/* ============================================================
+   Who sees what
+
+   USER_ACCESS in config.js, keyed by email:
+
+     USER_ACCESS: {
+       "rafiq@epylliongroup.com": {
+         tabs:   ["overview", "ott", "orders"],
+         buyers: ["M&S", "Carhartt"],
+         teams:  ["M1"],
+         units:  ["ESL"],
+         label:  "M&S and Carhartt"
+       }
+     }
+
+   Leave a list out, or empty, and that dimension is not narrowed. An email
+   that is not in the list sees everything, so forgetting to add somebody
+   never locks them out.
+
+   This hides; it does not protect. The workbook is downloaded whole and
+   anyone with the developer tools open can read all of it. To keep data from
+   a reader, keep the file from them: separate workbooks in OneDrive, each
+   granted to the people who should have it.
+   ============================================================ */
+var USER_ACCESS = cfg("USER_ACCESS", {});
+var ACCESS = null;             // the rule for whoever is signed in, or null
+
+function accessKey(v){ return String(v == null ? "" : v).trim().toLowerCase(); }
+
+function resolveAccess(username){
+  var who = accessKey(username);
+  if(!who) return null;
+  var hit = null;
+  Object.keys(USER_ACCESS).forEach(function(k){
+    if(accessKey(k) === who) hit = USER_ACCESS[k];
+  });
+  if(!hit) return null;
+  function list(v){
+    if(!v) return null;
+    var a = (v instanceof Array ? v : [v]).map(function(x){ return String(x).trim(); })
+      .filter(Boolean);
+    return a.length ? a : null;
+  }
+  return { tabs: list(hit.tabs), buyers: list(hit.buyers), teams: list(hit.teams),
+           units: list(hit.units), label: hit.label || "" };
+}
+
+/* Case and spacing differ between the workbook and a list typed by hand. */
+function inList(list, value){
+  if(!list) return true;
+  var v = accessKey(value);
+  for(var i = 0; i < list.length; i++) if(accessKey(list[i]) === v) return true;
+  return false;
+}
+
+function accessAllowsOrder(r){
+  if(!ACCESS) return true;
+  return inList(ACCESS.buyers, txt(r, "Buyer"))
+      && inList(ACCESS.teams, txt(r, "Team"))
+      && inList(ACCESS.units, txt(r, "Execution Unit"));
+}
+
+/* The scope is put on the rows, not on the filter bar: a reader can clear
+   every filter and still be looking only at their own orders, and the "x of
+   y" count tells them the truth about what they can see. */
+function applyAccessRows(){
+  if(!ACCESS) return;
+  ROWS = ROWS.filter(accessAllowsOrder);
+}
+
+/* The delivery and sewing records are read out of the bundle after the EWO
+   rows are, so they are narrowed on their own once they exist. Scoping them
+   in the same breath as ROWS did nothing: they were assigned straight
+   afterwards and the filtering was thrown away. */
+function applyAccessData(){
+  if(!ACCESS) return;
+  if(ACCESS.buyers || ACCESS.units){
+    DELIV = DELIV.filter(function(r){
+      return inList(ACCESS.buyers, dt_(r, "Buyer"))
+        && (inList(ACCESS.units, dt_(r, "ExecutionUnit"))
+            || inList(ACCESS.units, dt_(r, "BeneficieryUnit")));
+    });
+  }
+  if(ACCESS.buyers || ACCESS.teams || ACCESS.units){
+    SEW = SEW.filter(function(s){
+      return inList(ACCESS.buyers, s.buyer) && inList(ACCESS.teams, s.team)
+          && inList(ACCESS.units, s.unit);
+    });
+  }
+}
+
+/* A hidden tab is hidden by an attribute and a stylesheet rule, not by an
+   inline style: the layout engine in the customisable edition sets
+   display on tab buttons, and an inline style would be undone by it. */
+function applyAccessTabs(){
+  Array.prototype.forEach.call(els.tabBar.querySelectorAll(".tab"), function(b){
+    var key = b.getAttribute("data-tab");
+    if(ACCESS && ACCESS.tabs && !inList(ACCESS.tabs, key)) b.setAttribute("data-denied", "1");
+    else b.removeAttribute("data-denied");
+  });
+}
+
+function accessAllowsTab(name){
+  return !(ACCESS && ACCESS.tabs) || inList(ACCESS.tabs, name);
+}
+function firstAllowedTab(){
+  var found = null;
+  Array.prototype.forEach.call(els.tabBar.querySelectorAll(".tab"), function(b){
+    if(found == null && !b.hasAttribute("data-denied")) found = b.getAttribute("data-tab");
+  });
+  return found || "overview";
+}
+
+/* What the reader is being shown, said out loud. A figure smaller than
+   expected needs its reason on the same screen. */
+function accessNote(){
+  if(!ACCESS) return "";
+  var bits = [];
+  if(ACCESS.buyers) bits.push("buyer " + ACCESS.buyers.join(", "));
+  if(ACCESS.teams) bits.push("team " + ACCESS.teams.join(", "));
+  if(ACCESS.units) bits.push("unit " + ACCESS.units.join(", "));
+  if(ACCESS.tabs) bits.push(ACCESS.tabs.length + " of "
+    + els.tabBar.querySelectorAll(".tab").length + " tabs");
+  if(!bits.length) return "";
+  return (ACCESS.label ? ACCESS.label + " \u00b7 " : "") + bits.join(" \u00b7 ");
+}
+
 function showDashboard(){
   els.loadingState.style.display = "none";
   els.dashboard.style.display = "block";
+  applyAccessTabs();
+  if(!accessAllowsTab(activeTab)) showTab(firstAllowedTab());
   document.body.classList.remove("signed-out");
   measureSticky();                 // the header is only now laid out
 }
@@ -1860,6 +2010,10 @@ async function load(opts){
       return false;
     }
     var acct = msalApp.getActiveAccount();
+    /* Who is reading decides what they are shown, so the rule is settled
+       before a single row is parsed. */
+    ACCESS = resolveAccess(acct && (acct.username || acct.name));
+    applyAccessTabs();
     /* Signed in now, so the title bar and tabs come back: the status dot and
        the account name are worth seeing while the workbooks download. */
     document.body.classList.remove("signed-out");
@@ -1983,6 +2137,10 @@ function ingest(bundle){
     return r && idIdx != null && r[idIdx] != null && r[idIdx] !== "";
   });
 
+  /* Before the columns are classified and before any dimension list is
+     built, so a reader never sees a buyer they cannot open in a dropdown. */
+  applyAccessRows();
+
   classifyColumns();
 
   function table(m){
@@ -2011,6 +2169,7 @@ function ingest(bundle){
     TNA = []; tnaSource = null; tnaSig = null;
   }
   SEW = buildSew(bundle.Sew);
+  applyAccessData();                 // the same scope, on the records that carry it
   cachedOttGrid = bundle.ActualEv || [];
   cachedOttSheet = bundle.OttSheet || null;
   cachedSheetNames = bundle.SheetNames || [];
@@ -3021,9 +3180,15 @@ var ALERTS = [
     test: function(r){ var s = txt(r,"Status").toLowerCase();
                        return s.indexOf("hold") !== -1 || s.indexOf("block") !== -1; } },
   { key: "noPcd", sev: "mid", title: "No PCD set",
-    detail: "Adjusted PCD is blank, so the order cannot be scheduled",
-    test: function(r){ return dat(r,"Adjusted PCD") == null
-                          && txt(r,"Status").toLowerCase().indexOf("cancel") === -1; } },
+    detail: "Adjusted PCD is blank on an order that is otherwise ready to schedule",
+    /* A blocked, held or cancelled order has nothing to schedule, so a
+       missing cutting date is not news about it. It is already answered for
+       by the card above. */
+    test: function(r){
+      if(dat(r,"Adjusted PCD") != null) return false;
+      if(!stillOpen(r)) return false;
+      var sx = txt(r,"Status").toLowerCase();
+      return sx.indexOf("hold") === -1 && sx.indexOf("block") === -1; } },
   { key: "pcdSoon", sev: "low", title: "PCD within 30 days",
     detail: "Cutting is due to start inside the next month",
     test: function(r){ var d = dat(r,"Adjusted PCD");
@@ -3145,9 +3310,8 @@ function renderLockMatrix(){
     if(!isLocked(r) && stillOpen(r) && days != null && days > t)
       flagged[row[0]] = (flagged[row[0]] || 0) + 1;
   });
-  var head = '<thead><tr><th class="num">Order Bank to shipment, days</th>'
-    + '<th class="num">Days allowed to lock</th><th class="num">Orders</th>'
-    + '<th class="num">Past the target</th></tr></thead>';
+  var head = '<thead><tr><th class="num">Duration</th><th class="num">Lock days</th>'
+    + '<th class="num">Orders</th><th class="num">Over</th></tr></thead>';
   var body = LOCK_TARGET_DAYS.map(function(row){
     var over = flagged[row[0]] || 0;
     return '<tr' + (over ? ' class="hl"' : '') + '><td class="num">' + fmtInt(row[0]) + '</td>'
@@ -4080,6 +4244,23 @@ function renderFilterSummary(){
   els.activeChips.innerHTML = chips.map(function(c){
     return '<span class="chip ' + c[0] + '">' + esc(c[1]) + '</span>';
   }).join(" ");
+  var note = accessNote();
+  els.scopeNote.textContent = note ? "Your view: " + note : "";
+}
+
+/* The window an order carries, measured rather than read: this workbook
+   leaves the "fab dur" and "sew dur" columns empty, so averaging them
+   reported nothing at all. Start to end inclusive, added up and divided by
+   the orders that have both ends. */
+function avgWindow(rowsIn, startCol, endCol){
+  var total = 0, n = 0;
+  rowsIn.forEach(function(r){
+    var a = dat(r, startCol), b = dat(r, endCol);
+    if(a == null || b == null || b < a) return;
+    total += Math.round((b - a) / DAY) + 1;
+    n++;
+  });
+  return n ? total / n : 0;
 }
 
 function renderKpis(){
@@ -4100,8 +4281,10 @@ function renderKpis(){
     ["In-house share", sourced ? inPct + "%" : "n/a", sourced ? fmtInt(inHouse) + " of " + fmtInt(sourced) : "no split recorded"],
     ["Locked", fmtInt(locked), filtered.length ? Math.round(100 * locked / filtered.length) + "% of shown" : ""],
     ["Sewing hours", fmtInt(frHour), "FR hour total"],
-    ["Avg fabric days", fmt1(avg(filtered, "fab dur")), "Adjusted fabric window"],
-    ["Avg sewing days", fmt1(avg(filtered, "sew dur")), "Adjusted sew window"]
+    ["Avg fabric days", fmt1(avgWindow(filtered, "Adjusted Fabric Start", "Adjusted Fabric End")),
+      "start to end, over the orders that have both"],
+    ["Avg sewing days", fmt1(avgWindow(filtered, "Adjusted sew start", "Adjusted sew end")),
+      "start to end, over the orders that have both"]
   ];
   els.kpiRow.innerHTML = tiles.map(function(t){
     return '<div class="kpi"><div class="label">' + esc(t[0]) + '</div><div class="value">'
@@ -5135,6 +5318,59 @@ function pct(a, b){ return b > 0 ? Math.round(1000 * a / b) / 10 : 0; }
    those same days. Without a chosen range the plan runs months past the last
    day anyone has worked, and a chart that drew all of it would be mostly
    empty air, so it is cut to the record. */
+/* How much of each plan day has been covered, and by what.
+
+   An order's plan is spread evenly across its window; its output is whatever
+   the floor has recorded against it, whenever that was. The output is laid
+   against the order's own plan days from the earliest forward, so a day's
+   green says "this much of this day's plan is done" rather than "this much
+   was produced on this day". Work done early therefore lands on the day it
+   was planned for, which is the only reading that lets a planner see an
+   order running ahead of its own window. */
+function planAndDone(orders, startCol, endCol, qtyCol, doneByOrder, g, win){
+  var plan = {}, done = {};
+  orders.forEach(function(r){
+    var a = dat(r, startCol), b = dat(r, endCol), q = num(r, qtyCol);
+    if(a == null || b == null || b < a || q == null || q <= 0) return;
+    var days = Math.round((b - a) / DAY) + 1;
+    var per = q / days;
+    var left = doneByOrder[String(num(r, "EWO"))] || 0;
+    for(var d = a; d <= b; d += DAY){
+      var got = Math.min(per, left);
+      left -= got;
+      if(win && win.from != null && d < win.from) continue;
+      if(win && win.to != null && d > win.to) continue;
+      var k = bucketKey(d, g);
+      plan[k] = (plan[k] || 0) + per;
+      done[k] = (done[k] || 0) + got;
+    }
+  });
+  return { plan: plan, done: done };
+}
+
+function sewDoneByOrder(rows){
+  var out = {};
+  rows.forEach(function(s){
+    var k = String(s.ewo == null ? "" : s.ewo).trim();
+    if(!k) return;
+    out[k] = (out[k] || 0) + hrs(s.prodMin);
+  });
+  return out;
+}
+
+function fabDoneByOrder(win){
+  var join = orderJoin(), out = {};
+  DELIV.forEach(function(r){
+    if(dt_(r, "DeliveryType").toLowerCase().indexOf("fresh") === -1) return;
+    var x = dd(r, "DeliveryDate");
+    if(x == null) return;
+    if(join && !join(dn(r, "ExportOrderNo"), dt_(r, "Buyer"), dt_(r, "BeneficieryUnit"))) return;
+    var k = String(dn(r, "ExportOrderNo"));
+    out[k] = (out[k] || 0) + dn(r, "DeliveryQtyKg");
+  });
+  return out;
+}
+
 function chartKeys(actual, planSr, win, g){
   var lo = null, hi = null;
   Object.keys(actual).forEach(function(k){
@@ -5142,11 +5378,12 @@ function chartKeys(actual, planSr, win, g){
     if(lo == null || n < lo) lo = n;
     if(hi == null || n > hi) hi = n;
   });
+  /* With no range asked for, the whole of it: first planned or produced day
+     to last. Cutting the plan at the last day anyone has worked answered a
+     question nobody had asked, and hid every day still to come. */
   var set = {};
   Object.keys(actual).forEach(function(k){ set[Number(k)] = true; });
-  (planSr.keys || []).forEach(function(k){
-    if(win || lo == null || (k >= lo && k <= hi)) set[k] = true;
-  });
+  (planSr.keys || []).forEach(function(k){ set[k] = true; });
   return Object.keys(set).map(Number).sort(function(a, b){ return a - b; });
 }
 
@@ -5162,12 +5399,18 @@ function seriesAt(sr){
    bar answers "how much of the plan has been met"; the line answers "how much
    came off the floor", which can run past the plan and should be free to show
    it. */
-function capPlanActualChart(canvasId, keys, g, cap, plan, act, unitWord){
+function capPlanActualChart(canvasId, keys, g, cap, plan, act, unitWord, doneIn){
   destroyChart(canvasId);
   var el = document.getElementById(canvasId);
   if(!el || !keys.length) return;
-  var done = keys.map(function(k, i){ return Math.min(plan[i] || 0, act[i] || 0); });   // a gap is nothing produced
-  var pend = keys.map(function(k, i){ return Math.max(0, (plan[i] || 0) - (act[i] || 0)); });
+  /* done is worked out by the caller, which knows which order each day's plan
+     belongs to and what that order has produced. Without it, fall back to the
+     same-day comparison. */
+  var done = keys.map(function(k, i){
+    var v = doneIn ? (doneIn[i] || 0) : Math.min(plan[i] || 0, act[i] || 0);
+    return Math.min(v, plan[i] || 0);
+  });
+  var pend = keys.map(function(k, i){ return Math.max(0, (plan[i] || 0) - done[i]); });
   var sets = [];
   if(cap){
     sets.push({ label: "Capacity", data: cap.map(function(v){ return v > 0 ? v : null; }),
@@ -5182,9 +5425,13 @@ function capPlanActualChart(canvasId, keys, g, cap, plan, act, unitWord){
   /* A day with no record has no actual, which is not the same as an actual of
      nothing. Drawn as zero the line dived to the axis and back on every
      closed day, and those dives read as collapses in output. */
-  sets.push({ label: "Actual", data: act, type: "line", borderColor: "#C7511F", borderWidth: 2,
-              backgroundColor: "#C7511F", pointRadius: 2, pointHoverRadius: 5, tension: 0,
-              order: 1, stack: "act", spanGaps: false });
+  /* One unbroken line, through the zeros. A day with nothing produced is
+     part of the shape of the week, and a line that stopped at every such day
+     made a run of quiet days look like missing data. */
+  sets.push({ label: "Actual", data: act.map(function(v){ return v == null ? 0 : v; }),
+              type: "line", borderColor: "#C7511F", borderWidth: 2,
+              backgroundColor: "#C7511F", pointRadius: 2, pointHoverRadius: 5, tension: 0.35,
+              order: 1, stack: "act", spanGaps: true });
   charts[canvasId] = new Chart(el, {
     type: "bar",
     data: { labels: keys.map(function(k){ return bucketLabel(k, g); }), datasets: sets },
@@ -5250,6 +5497,10 @@ function sewUnits(rows){
    per-unit charts carry no band. Saying that is better than drawing a sixth
    of the mill behind each unit and calling it that unit's capacity.
    ============================================================ */
+/* The textile's own units: the fabric is knitted there, so a "delivered to"
+   chart for them is the mill delivering to itself. */
+var TEXTILE_UNITS = cfg("TEXTILE_UNITS", ["EFL", "EKL"]).map(unitKey);
+
 function freshDeliveryByUnit(g, win){
   var join = orderJoin(), out = {};
   DELIV.forEach(function(r){
@@ -5276,14 +5527,18 @@ function renderFabricFloor(){
 
   var g = granularity, win = dateWindow();
   var planSr = spreadSeries(filtered, "Adjusted Fabric Start", "Adjusted Fabric End", "InHouse", g, null, win);
-  var planAt = seriesAt(planSr);
   var act = freshDeliveryBuckets(g, win);
   var keys = chartKeys(act, planSr, win, g);
   var cap = fabricCapacitySeries(keys, g);
+  var fabDone = fabDoneByOrder(win);
+  var pd = planAndDone(filtered, "Adjusted Fabric Start", "Adjusted Fabric End", "InHouse",
+                       fabDone, g, win);
+  var planAt = pd.plan;
 
   capPlanActualChart("sewFabChart", keys, g, cap,
     keys.map(function(k){ return planAt[k] || 0; }),
-    keys.map(function(k){ return act[k] == null ? null : act[k]; }), "kg");
+    keys.map(function(k){ return act[k] == null ? null : act[k]; }), "kg",
+    keys.map(function(k){ return pd.done[k] || 0; }));
 
   var byUnit = freshDeliveryByUnit(g, win);
   var units = {};
@@ -5292,17 +5547,22 @@ function renderFabricFloor(){
     var u = txt(r, "Execution Unit");
     if(u && !units[unitKey(u)]) units[unitKey(u)] = u;
   });
-  var names = Object.keys(units).map(function(k){ return units[k]; }).sort();
+  /* The textile's own units are where the fabric is made, not where it is
+     delivered to; listing them here asks a garments question of a mill. Set
+     TEXTILE_UNITS in config.js to change the list. */
+  var names = Object.keys(units).map(function(k){ return units[k]; })
+    .filter(function(u){ return TEXTILE_UNITS.indexOf(unitKey(u)) === -1; })
+    .sort();
 
   Object.keys(charts).forEach(function(id){ if(id.indexOf("fabU_") === 0) destroyChart(id); });
   var uPlan = {}, uAct = {};
   names.forEach(function(u){
     var mine = filtered.filter(function(r){ return unitKey(txt(r, "Execution Unit")) === unitKey(u); });
-    var at = seriesAt(spreadSeries(mine, "Adjusted Fabric Start", "Adjusted Fabric End", "InHouse", g, null, win));
+    var at = planAndDone(mine, "Adjusted Fabric Start", "Adjusted Fabric End", "InHouse",
+                         fabDone, g, win).plan;
     var a = byUnit[u] || {};
     uPlan[u] = keys.reduce(function(t, k){ return t + (at[k] || 0); }, 0);
     uAct[u] = keys.reduce(function(t, k){ return t + (a[k] || 0); }, 0);
-    uPlan[u + "\u0000at"] = at;
   });
 
   els.fabUnitGrid.innerHTML = names.map(function(u, i){
@@ -5311,11 +5571,14 @@ function renderFabricFloor(){
       + '<div class="chart-box"><canvas id="fabU_' + i + '"></canvas></div></div>';
   }).join("");
   names.forEach(function(u, i){
-    var at = uPlan[u + "\u0000at"] || {};
+    var mine = filtered.filter(function(r){ return unitKey(txt(r, "Execution Unit")) === unitKey(u); });
+    var upd = planAndDone(mine, "Adjusted Fabric Start", "Adjusted Fabric End", "InHouse",
+                          fabDone, g, win);
     var a = byUnit[u] || {};
     capPlanActualChart("fabU_" + i, keys, g, null,
-      keys.map(function(k){ return at[k] || 0; }),
-      keys.map(function(k){ return a[k] == null ? null : a[k]; }), "kg");
+      keys.map(function(k){ return upd.plan[k] || 0; }),
+      keys.map(function(k){ return a[k] == null ? null : a[k]; }), "kg",
+      keys.map(function(k){ return upd.done[k] || 0; }));
   });
 
   var head = '<thead><tr><th>Unit</th><th class="num">Plan</th><th class="num">Delivered</th>'
@@ -5427,9 +5690,14 @@ function renderSewFloor(){
   var keys = chartKeys(actAt, planSr, win, g);
   var wantKeys = wantedUnitKeys(filtered);
   var capSeries = capacitySeries(keys, g, wantKeys);
+  /* Each order's output laid against its own plan days, so work done early
+     shows as the plan day it covered. */
+  var sewDone = sewDoneByOrder(rows);
+  var pd = planAndDone(filtered, "Adjusted sew start", "Adjusted sew end", "FR hour", sewDone, g, win);
   capPlanActualChart("sewCapChart", keys, g, capSeries,
-    keys.map(function(k){ return planAt[k] || 0; }),
-    keys.map(function(k){ return actAt[k] == null ? null : actAt[k]; }), "hours");
+    keys.map(function(k){ return pd.plan[k] || 0; }),
+    keys.map(function(k){ return actAt[k] == null ? null : actAt[k]; }), "hours",
+    keys.map(function(k){ return pd.done[k] || 0; }));
 
   // ---- efficiency: what was earned against what was available ----
   var effSeries = keys.map(function(k){ return avail[k] ? pct(prod[k] || 0, avail[k]) : null; });
@@ -5493,17 +5761,19 @@ function renderSewFloor(){
 
   units.forEach(function(u, i){
     var mine = filtered.filter(function(r){ return unitKey(txt(r, "Execution Unit")) === unitKey(u); });
-    var at = seriesAt(spreadSeries(mine, "Adjusted sew start", "Adjusted sew end", "FR hour", g, null, win));
+    var mineRows = rows.filter(function(s){ return unitKey(s.unit) === unitKey(u); });
     var a = {};
-    rows.forEach(function(s){
-      if(unitKey(s.unit) !== unitKey(u)) return;
+    mineRows.forEach(function(s){
       var k = bucketKey(s.d, g);
       a[k] = (a[k] || 0) + hrs(s.prodMin);
     });
+    var upd = planAndDone(mine, "Adjusted sew start", "Adjusted sew end", "FR hour",
+                          sewDoneByOrder(mineRows), g, win);
     var kk = CAPACITY.unitKeys[unitKey(u)] ? [unitKey(u)] : null;
     capPlanActualChart("sewU_" + i, keys, g, kk ? capacitySeries(keys, g, kk) : null,
-      keys.map(function(k){ return at[k] || 0; }),
-      keys.map(function(k){ return a[k] == null ? null : a[k]; }), "hours");
+      keys.map(function(k){ return upd.plan[k] || 0; }),
+      keys.map(function(k){ return a[k] == null ? null : a[k]; }), "hours",
+      keys.map(function(k){ return upd.done[k] || 0; }));
   });
 
   // ---- the unit table ----
@@ -6113,6 +6383,7 @@ function renderDelivery(){
    Tabs
    ============================================================ */
 function showTab(name){
+  if(!accessAllowsTab(name)) name = firstAllowedTab();
   activeTab = name;
   Array.prototype.forEach.call(els.tabBar.querySelectorAll(".tab"), function(b){
     b.classList.toggle("on", b.getAttribute("data-tab") === name);
@@ -6518,7 +6789,12 @@ document.addEventListener("click", function(e){
     var tp = tbl.closest(".panel");
     var th3 = tp ? tp.querySelector("h3") : null;
     var thint = tp ? tp.querySelector(".hint") : null;
-    openZoomTable(tbl, th3 ? th3.textContent : "", thint ? thint.textContent : "");
+    /* A table inside a details block has no panel heading; its summary is the
+       nearest thing to one, and without a title the card has nothing in its
+       top row and the table slides under the Share and close buttons. */
+    var sum = tp ? null : tbl.closest("details");
+    openZoomTable(tbl, th3 ? th3.textContent : (sum ? (sum.querySelector("summary") || {}).textContent : ""),
+                  thint ? thint.textContent : "");
     return;
   }
   var kpi = e.target.closest ? e.target.closest(".kpi") : null;
