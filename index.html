@@ -640,6 +640,7 @@
           </label>
         </div>
       </div>
+      <div class="empty-note" id="scopeEmpty" style="display:none;"></div>
       <div class="filter-note">
         <span id="filterSummary"></span>
         <span id="activeChips"></span>
@@ -1169,7 +1170,7 @@ var els = {};
  "errorBox","filterGrid","searchInput","dateFieldWrap","dateFrom","dateTo","resetBtn",
  "zoomBack","zoomClose","zoomTitle","zoomHint","zoomBody","liveWrap",
  "zoomShare","sharePop","shareSheet","shareRule","shareCopyImg","shareSaveImg","shareNote",
- "scopeNote",
+ "scopeNote","scopeEmpty",
  "fabLoadHint",
  "ottKpis","ottSourceNote","ottEventMs","ottDeptMs","ottStatusFilter","ottTableHint","ottTable",
  "hitTable","hitHint","hitBuyerTable","hitBuyerHint",
@@ -1894,9 +1895,42 @@ function accessAllowsOrder(r){
 /* The scope is put on the rows, not on the filter bar: a reader can clear
    every filter and still be looking only at their own orders, and the "x of
    y" count tells them the truth about what they can see. */
+var ACCESS_DIAG = null;
+
 function applyAccessRows(){
   if(!ACCESS) return;
+  /* Counted before the cut, each dimension on its own, so that a view which
+     ends up empty can say which line of the rule emptied it. The dimensions
+     narrow TOGETHER -- an order must match the buyer list AND the team list
+     AND the unit list -- and a rule copied wholesale from an example is the
+     usual way somebody ends up asking for an order that does not exist. */
+  var before = ROWS.length, byBuyer = 0, byTeam = 0, byUnit = 0;
+  ROWS.forEach(function(r){
+    if(inList(ACCESS.buyers, txt(r, "Buyer"))) byBuyer++;
+    if(inList(ACCESS.teams, txt(r, "Team"))) byTeam++;
+    if(inList(ACCESS.units, txt(r, "Execution Unit"))) byUnit++;
+  });
   ROWS = ROWS.filter(accessAllowsOrder);
+  ACCESS_DIAG = { before: before, after: ROWS.length,
+                  byBuyer: byBuyer, byTeam: byTeam, byUnit: byUnit };
+}
+
+/* A screen of zeros with no explanation is the worst thing this can do. If
+   the rule left nothing, say so, and say which part of it to look at. */
+function accessEmptyNote(){
+  var d = ACCESS_DIAG;
+  if(!ACCESS || !d || d.after > 0 || d.before === 0) return "";
+  var parts = [];
+  if(ACCESS.buyers) parts.push(fmtInt(d.byBuyer) + " match buyer " + ACCESS.buyers.join(", "));
+  if(ACCESS.teams) parts.push(fmtInt(d.byTeam) + " match team " + ACCESS.teams.join(", "));
+  if(ACCESS.units) parts.push(fmtInt(d.byUnit) + " match unit " + ACCESS.units.join(", "));
+  return "<strong>Your view has no orders in it.</strong><br/>"
+    + "The rule for " + esc(ACCESS.label || "this account") + " narrows by buyer, team and unit"
+    + " <em>together</em>: an order has to match every line. Of " + fmtInt(d.before)
+    + " orders in the workbook, " + parts.join(" · ")
+    + " · <strong>none match all of them</strong>.<br/>"
+    + "Most often one of those lines should simply be deleted from"
+    + " <code>USER_ACCESS</code> in <code>config.js</code>.";
 }
 
 /* The delivery and sewing records are read out of the bundle after the EWO
@@ -2899,7 +2933,11 @@ function buildFilters(){
     if(IDX[name] == null || COLEMPTY[name]) return;
     var distinct = {};
     ROWS.forEach(function(r){ var v = txt(r, name); if(v !== "") distinct[v] = true; });
-    if(Object.keys(distinct).length < 2) return;
+    /* A column where every order says the same thing is not worth a dropdown
+       -- unless a reader is working inside a scope, where seeing the one
+       buyer or the one unit they are allowed is itself the answer, and the
+       filter bar going half empty reads as something broken. */
+    if(Object.keys(distinct).length < (ACCESS ? 1 : 2)) return;
 
     var fld = document.createElement("div");
     fld.className = "fld";
@@ -4255,6 +4293,9 @@ function renderFilterSummary(){
   }).join(" ");
   var note = accessNote();
   els.scopeNote.textContent = note ? "Your view: " + note : "";
+  var empty = accessEmptyNote();
+  els.scopeEmpty.innerHTML = empty;
+  els.scopeEmpty.style.display = empty ? "" : "none";
 }
 
 /* The window an order carries, measured rather than read: this workbook
