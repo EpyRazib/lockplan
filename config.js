@@ -71,7 +71,7 @@ window.EWO_CONFIG = {
     "razib.hossain@epylliongroup.com": {
       tabs:   ["overview", "attention", "ott", "orders"],
       buyers: ["M&S", "Carhartt"],
-      teams:  ["M1"],
+      teams:  ["M2"],
       units:  ["ESL"],
       label:  "M&S and Carhartt"
     },
