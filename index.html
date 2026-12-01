@@ -2014,6 +2014,15 @@ async function load(opts){
        before a single row is parsed. */
     ACCESS = resolveAccess(acct && (acct.username || acct.name));
     applyAccessTabs();
+    /* Said out loud once, because the quiet version of this going wrong -- a
+       config.js the browser kept from last week, so USER_ACCESS is the empty
+       default and every rule silently does nothing -- looks exactly like
+       having no rules at all. One line in the console tells the two apart. */
+    try{
+      console.log("[EWO] signed in as " + (acct && (acct.username || acct.name))
+        + " · access rules in config.js: " + Object.keys(USER_ACCESS).length
+        + " · rule for this account: " + (ACCESS ? "yes" : "none, sees everything"));
+    }catch(e){}
     /* Signed in now, so the title bar and tabs come back: the status dot and
        the account name are worth seeing while the workbooks download. */
     document.body.classList.remove("signed-out");
