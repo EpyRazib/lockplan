@@ -133,7 +133,6 @@
   /* A tab this reader may not open. A rule rather than an inline style, so
      that nothing which later sets display can bring it back. */
   .tab[data-denied]{display:none !important;}
-  .scope-note{font-size:11px;color:var(--gold-mid);white-space:nowrap;}
 
   main{max-width:1500px;margin:0 auto;padding:18px 24px 80px;}
 
@@ -460,6 +459,15 @@
      four columns stretched across the whole screen. */
   .lock-matrix{table-layout:fixed;width:auto;}
   .lock-matrix th,.lock-matrix td{width:118px;white-space:normal;}
+  /* The totals row is a heading that carries numbers, so it reads as the
+     table's own summary rather than as another band of column names. Both
+     header rows stay put while the twenty-seven bands scroll under them: a
+     count with its column name off screen is a count nobody can read. The
+     first row is given a fixed height so the second knows where to stop. */
+  .lock-matrix thead tr:first-child th{height:30px;top:0;z-index:4;}
+  .lock-matrix thead tr.tot th{background:var(--gold-soft);color:var(--ink);font-weight:700;
+                               border-bottom:2px solid var(--gold);
+                               position:sticky;top:30px;z-index:3;}
   .share-pop{position:absolute;top:48px;right:14px;z-index:5;background:var(--card);
              border:1px solid var(--line);box-shadow:0 8px 20px rgba(0,0,0,0.14);
              padding:6px;display:none;min-width:236px;}
@@ -640,11 +648,9 @@
           </label>
         </div>
       </div>
-      <div class="empty-note" id="scopeEmpty" style="display:none;"></div>
       <div class="filter-note">
         <span id="filterSummary"></span>
         <span id="activeChips"></span>
-        <span class="scope-note" id="scopeNote"></span>
       </div>
     </div>
 
@@ -1170,7 +1176,7 @@ var els = {};
  "errorBox","filterGrid","searchInput","dateFieldWrap","dateFrom","dateTo","resetBtn",
  "zoomBack","zoomClose","zoomTitle","zoomHint","zoomBody","liveWrap",
  "zoomShare","sharePop","shareSheet","shareRule","shareCopyImg","shareSaveImg","shareNote",
- "scopeNote","scopeEmpty",
+
  "fabLoadHint",
  "ottKpis","ottSourceNote","ottEventMs","ottDeptMs","ottStatusFilter","ottTableHint","ottTable",
  "hitTable","hitHint","hitBuyerTable","hitBuyerHint",
@@ -1915,22 +1921,23 @@ function applyAccessRows(){
                   byBuyer: byBuyer, byTeam: byTeam, byUnit: byUnit };
 }
 
-/* A screen of zeros with no explanation is the worst thing this can do. If
-   the rule left nothing, say so, and say which part of it to look at. */
-function accessEmptyNote(){
+/* A rule that leaves nothing is almost always a rule whose lines cannot all
+   be true at once, and whoever wrote it needs the per-dimension counts to see
+   which line to drop. Said to the console, where they will be looking, and
+   not on the page, where it would be explaining the dashboard to a reader who
+   only wants to get on with their own work. */
+function accessEmptyWarn(){
   var d = ACCESS_DIAG;
-  if(!ACCESS || !d || d.after > 0 || d.before === 0) return "";
+  if(!ACCESS || !d || d.after > 0 || d.before === 0) return;
   var parts = [];
-  if(ACCESS.buyers) parts.push(fmtInt(d.byBuyer) + " match buyer " + ACCESS.buyers.join(", "));
-  if(ACCESS.teams) parts.push(fmtInt(d.byTeam) + " match team " + ACCESS.teams.join(", "));
-  if(ACCESS.units) parts.push(fmtInt(d.byUnit) + " match unit " + ACCESS.units.join(", "));
-  return "<strong>Your view has no orders in it.</strong><br/>"
-    + "The rule for " + esc(ACCESS.label || "this account") + " narrows by buyer, team and unit"
-    + " <em>together</em>: an order has to match every line. Of " + fmtInt(d.before)
-    + " orders in the workbook, " + parts.join(" · ")
-    + " · <strong>none match all of them</strong>.<br/>"
-    + "Most often one of those lines should simply be deleted from"
-    + " <code>USER_ACCESS</code> in <code>config.js</code>.";
+  if(ACCESS.buyers) parts.push(d.byBuyer + " match buyer " + ACCESS.buyers.join("/"));
+  if(ACCESS.teams) parts.push(d.byTeam + " match team " + ACCESS.teams.join("/"));
+  if(ACCESS.units) parts.push(d.byUnit + " match unit " + ACCESS.units.join("/"));
+  try{
+    console.warn("[EWO] USER_ACCESS left no orders. Those lines narrow together. Of "
+      + d.before + " orders: " + parts.join(" / ")
+      + " / none match all of them. Drop one of those lines in config.js.");
+  }catch(e){}
 }
 
 /* The delivery and sewing records are read out of the bundle after the EWO
@@ -1974,20 +1981,6 @@ function firstAllowedTab(){
     if(found == null && !b.hasAttribute("data-denied")) found = b.getAttribute("data-tab");
   });
   return found || "overview";
-}
-
-/* What the reader is being shown, said out loud. A figure smaller than
-   expected needs its reason on the same screen. */
-function accessNote(){
-  if(!ACCESS) return "";
-  var bits = [];
-  if(ACCESS.buyers) bits.push("buyer " + ACCESS.buyers.join(", "));
-  if(ACCESS.teams) bits.push("team " + ACCESS.teams.join(", "));
-  if(ACCESS.units) bits.push("unit " + ACCESS.units.join(", "));
-  if(ACCESS.tabs) bits.push(ACCESS.tabs.length + " of "
-    + els.tabBar.querySelectorAll(".tab").length + " tabs");
-  if(!bits.length) return "";
-  return (ACCESS.label ? ACCESS.label + " \u00b7 " : "") + bits.join(" \u00b7 ");
 }
 
 function showDashboard(){
@@ -2183,6 +2176,7 @@ function ingest(bundle){
   /* Before the columns are classified and before any dimension list is
      built, so a reader never sees a buyer they cannot open in a dropdown. */
   applyAccessRows();
+  accessEmptyWarn();
 
   classifyColumns();
 
@@ -2213,6 +2207,7 @@ function ingest(bundle){
   }
   SEW = buildSew(bundle.Sew);
   applyAccessData();                 // the same scope, on the records that carry it
+  buildUnitOfOrder();                // one unit vocabulary for plan and delivered alike
   cachedOttGrid = bundle.ActualEv || [];
   cachedOttSheet = bundle.OttSheet || null;
   cachedSheetNames = bundle.SheetNames || [];
@@ -3217,7 +3212,7 @@ var ALERTS = [
     detail: "Fabric begins later than the earliest date it was needed",
     test: function(r){ var a = dat(r,"Adjusted Fabric Start"), b = dat(r,"Min FRD");
                        return a != null && b != null && a > b; } },
-  { key: "unlockedSoon", sev: "mid", title: "Unlocked, fabric within 30 days",
+  { key: "unlockedSoon", sev: "mid", title: "Not Locked - Fabric start plan within next 1-30 days",
     detail: "Fabric starts soon but the order is not confirmed",
     test: function(r){ if(txt(r,"Status").toLowerCase().indexOf("locked") === 0) return false;
                        var d = dat(r,"Adjusted Fabric Start");
@@ -3225,7 +3220,18 @@ var ALERTS = [
   { key: "onHold", sev: "mid", title: "On hold or blocked",
     detail: "Needs a decision before planning can move",
     test: function(r){ var s = txt(r,"Status").toLowerCase();
-                       return s.indexOf("hold") !== -1 || s.indexOf("block") !== -1; } },
+                       return s.indexOf("hold") !== -1 || s.indexOf("block") !== -1; },
+    /* Two different decisions sit behind one number, taken by different
+       people: the split is worth more than the total. */
+    note: function(hits){
+      var hold = 0, blocked = 0;
+      hits.forEach(function(r){
+        var s = txt(r, "Status").toLowerCase();
+        if(s.indexOf("hold") !== -1) hold++;
+        else blocked++;
+      });
+      return fmtInt(hold) + " on hold · " + fmtInt(blocked) + " blocked";
+    } },
   { key: "noPcd", sev: "mid", title: "No PCD set",
     detail: "Adjusted PCD is blank on an order that is otherwise ready to schedule",
     /* A blocked, held or cancelled order has nothing to schedule, so a
@@ -3285,9 +3291,12 @@ function renderAlerts(){
     var qty = hits.reduce(function(s, r){ return s + (num(r, "Order Qty") || 0); }, 0);
     var btn = document.createElement("button");
     btn.className = "alert sev-" + a.sev + (activeAlert === a.key ? " on" : "");
+    var note = a.note ? a.note(hits) : "";
     btn.innerHTML = '<span class="n">' + fmtInt(hits.length) + '</span>'
       + '<span class="t">' + esc(a.title) + '</span>'
-      + '<span class="d">' + esc(a.detail) + '<br/>' + fmtInt(qty) + ' pcs</span>';
+      + '<span class="d">' + esc(a.detail) + '<br/>'
+      + (note ? '<strong>' + esc(note) + '</strong><br/>' : '')
+      + fmtInt(qty) + ' pcs</span>';
     btn.addEventListener("click", function(){
       activeAlert = (activeAlert === a.key) ? null : a.key;
       page = 0;
@@ -3357,8 +3366,18 @@ function renderLockMatrix(){
     if(!isLocked(r) && stillOpen(r) && days != null && days > t)
       flagged[row[0]] = (flagged[row[0]] || 0) + 1;
   });
+  var totOrders = 0, totOver = 0;
+  LOCK_TARGET_DAYS.forEach(function(row){
+    totOrders += count[row[0]] || 0;
+    totOver += flagged[row[0]] || 0;
+  });
+  /* The two counted columns add up, and the sum belongs at the top where the
+     eye lands before it starts reading rows. */
   var head = '<thead><tr><th class="num">Duration</th><th class="num">Lock days</th>'
-    + '<th class="num">Orders</th><th class="num">Over</th></tr></thead>';
+    + '<th class="num">Orders</th><th class="num">Over</th></tr>'
+    + '<tr class="tot"><th class="num">All</th><th class="num"></th>'
+    + '<th class="num">' + fmtInt(totOrders) + '</th>'
+    + '<th class="num">' + (totOver ? fmtInt(totOver) : "") + '</th></tr></thead>';
   var body = LOCK_TARGET_DAYS.map(function(row){
     var over = flagged[row[0]] || 0;
     return '<tr' + (over ? ' class="hl"' : '') + '><td class="num">' + fmtInt(row[0]) + '</td>'
@@ -4291,11 +4310,7 @@ function renderFilterSummary(){
   els.activeChips.innerHTML = chips.map(function(c){
     return '<span class="chip ' + c[0] + '">' + esc(c[1]) + '</span>';
   }).join(" ");
-  var note = accessNote();
-  els.scopeNote.textContent = note ? "Your view: " + note : "";
-  var empty = accessEmptyNote();
-  els.scopeEmpty.innerHTML = empty;
-  els.scopeEmpty.style.display = empty ? "" : "none";
+
 }
 
 /* The window an order carries, measured rather than read: this workbook
@@ -5320,10 +5335,14 @@ function buildSew(list){
   (list || []).forEach(function(o){
     var ms = parseDate(o.date);
     if(ms == null) return;
-    /* One row per line per day is marked as the day's final output. Counting
-       the others as well would report the same minutes twice. */
+    /* The flag marks the row whose pieces are the garments that left the
+       line; the unmarked rows of the same line-day are the same garments at
+       an earlier stage, so their pieces would be counted twice. Their hours
+       are not a repeat -- the line really did stand there for them -- so the
+       minutes are taken from every row and only the pieces are held to the
+       marked one. */
     var fin = String(o.final == null ? "" : o.final).trim().toLowerCase();
-    if(fin === "n" || fin === "no" || fin === "0" || fin === "false") return;
+    var isFinal = !(fin === "n" || fin === "no" || fin === "0" || fin === "false");
     function n(k){ var v = toNum(o[k]); return v == null ? 0 : v; }
     var availMin = n("availMin");
     var utilMin = n("utilMin") || availMin;        // older copies have only the one
@@ -5338,7 +5357,8 @@ function buildSew(list){
       people: n("sewers") + n("helpers"),
       sewers: n("sewers"),
       workHr: n("workHr"),
-      pcs: n("pcs"),
+      pcs: isFinal ? n("pcs") : 0,
+      isFinal: isFinal,
       availMin: availMin,
       utilMin: utilMin,
       lostMin: n("lostMin"),
@@ -5398,6 +5418,17 @@ function planAndDone(orders, startCol, endCol, qtyCol, doneByOrder, g, win){
   return { plan: plan, done: done };
 }
 
+/* Every sewing record belonging to the orders on screen, whatever date it
+   carries. What an order has produced does not stop being true because the
+   reader asked about December: a plan day in December is still covered by
+   work done in November, and showing it as owed would be a lie about the
+   floor. Only the actual line is dated by the day the work happened, which
+   is why a future date carries no line. */
+function sewAllInScope(){
+  var join = orderJoin();
+  return SEW.filter(function(s){ return !join || join(s.ewo, s.buyer, s.unit); });
+}
+
 function sewDoneByOrder(rows){
   var out = {};
   rows.forEach(function(s){
@@ -5408,7 +5439,11 @@ function sewDoneByOrder(rows){
   return out;
 }
 
-function fabDoneByOrder(win){
+/* The same for fabric, and for the same reason: every fresh delivery against
+   these orders, whenever it landed. The reader's example is the rule -- 500 kg
+   planned a day and 1,800 delivered on the third day covers day one, day two,
+   day three and 300 kg of day four, with 200 still owed on it. */
+function fabDoneByOrder(){
   var join = orderJoin(), out = {};
   DELIV.forEach(function(r){
     if(dt_(r, "DeliveryType").toLowerCase().indexOf("fresh") === -1) return;
@@ -5551,6 +5586,31 @@ function sewUnits(rows){
    chart for them is the mill delivering to itself. */
 var TEXTILE_UNITS = cfg("TEXTILE_UNITS", ["EFL", "EKL"]).map(unitKey);
 
+/* Which unit an order belongs to, asked of the EWO sheet rather than of the
+   delivery sheet. The plan half of every per-unit chart is grouped by the
+   order's Execution Unit; grouping the delivered half by whatever the
+   delivery file happens to call the unit made two columns that could never
+   line up, and every unit but one read zero delivered. One vocabulary for
+   both halves is the only arrangement in which the comparison means
+   anything. */
+var UNIT_OF_ORDER = {};
+function buildUnitOfOrder(){
+  UNIT_OF_ORDER = {};
+  ROWS.forEach(function(r){
+    var u = txt(r, "Execution Unit");
+    if(u) UNIT_OF_ORDER[String(num(r, "EWO"))] = u;
+  });
+}
+
+/* The delivery sheet's own idea of the unit, for an order the EWO sheet does
+   not carry. BeneficieryUnit is the unit the fabric was delivered TO, which
+   is the question here; ExecutionUnit is used when it is the only one filled. */
+function deliveryUnit(r){
+  var own = UNIT_OF_ORDER[String(dn(r, "ExportOrderNo"))];
+  if(own) return own;
+  return dt_(r, "BeneficieryUnit") || dt_(r, "ExecutionUnit") || "(blank)";
+}
+
 function freshDeliveryByUnit(g, win){
   var join = orderJoin(), out = {};
   DELIV.forEach(function(r){
@@ -5560,8 +5620,10 @@ function freshDeliveryByUnit(g, win){
     if(win && win.from != null && x < win.from) return;
     if(win && win.to != null && x > win.to) return;
     if(join && !join(dn(r, "ExportOrderNo"), dt_(r, "Buyer"), dt_(r, "BeneficieryUnit"))) return;
-    var u = dt_(r, "ExecutionUnit") || dt_(r, "BeneficieryUnit") || "(blank)";
-    var by = out[u] || (out[u] = {});
+    /* Keyed on the letters alone, as everywhere else: a unit spelled with a
+       stray space in one sheet is the same unit. */
+    var uk = unitKey(deliveryUnit(r));
+    var by = out[uk] || (out[uk] = {});
     var k = bucketKey(x, g);
     by[k] = (by[k] || 0) + dn(r, "DeliveryQtyKg");
   });
@@ -5580,7 +5642,7 @@ function renderFabricFloor(){
   var act = freshDeliveryBuckets(g, win);
   var keys = chartKeys(act, planSr, win, g);
   var cap = fabricCapacitySeries(keys, g);
-  var fabDone = fabDoneByOrder(win);
+  var fabDone = fabDoneByOrder();
   var pd = planAndDone(filtered, "Adjusted Fabric Start", "Adjusted Fabric End", "InHouse",
                        fabDone, g, win);
   var planAt = pd.plan;
@@ -5592,11 +5654,18 @@ function renderFabricFloor(){
 
   var byUnit = freshDeliveryByUnit(g, win);
   var units = {};
-  Object.keys(byUnit).forEach(function(u){ units[unitKey(u)] = u; });
+  /* The orders name the units; the delivery keys are letters only, so any
+     unit that delivered but has no order on screen is given its own key as
+     a last-resort label. */
   filtered.forEach(function(r){
     var u = txt(r, "Execution Unit");
     if(u && !units[unitKey(u)]) units[unitKey(u)] = u;
   });
+  DELIV.forEach(function(r){
+    var u = deliveryUnit(r);
+    if(u && !units[unitKey(u)]) units[unitKey(u)] = u;
+  });
+  Object.keys(byUnit).forEach(function(uk){ if(!units[uk]) units[uk] = uk; });
   /* The textile's own units are where the fabric is made, not where it is
      delivered to; listing them here asks a garments question of a mill. Set
      TEXTILE_UNITS in config.js to change the list. */
@@ -5610,7 +5679,7 @@ function renderFabricFloor(){
     var mine = filtered.filter(function(r){ return unitKey(txt(r, "Execution Unit")) === unitKey(u); });
     var at = planAndDone(mine, "Adjusted Fabric Start", "Adjusted Fabric End", "InHouse",
                          fabDone, g, win).plan;
-    var a = byUnit[u] || {};
+    var a = byUnit[unitKey(u)] || {};
     uPlan[u] = keys.reduce(function(t, k){ return t + (at[k] || 0); }, 0);
     uAct[u] = keys.reduce(function(t, k){ return t + (a[k] || 0); }, 0);
   });
@@ -5624,7 +5693,7 @@ function renderFabricFloor(){
     var mine = filtered.filter(function(r){ return unitKey(txt(r, "Execution Unit")) === unitKey(u); });
     var upd = planAndDone(mine, "Adjusted Fabric Start", "Adjusted Fabric End", "InHouse",
                           fabDone, g, win);
-    var a = byUnit[u] || {};
+    var a = byUnit[unitKey(u)] || {};
     capPlanActualChart("fabU_" + i, keys, g, null,
       keys.map(function(k){ return upd.plan[k] || 0; }),
       keys.map(function(k){ return a[k] == null ? null : a[k]; }), "kg",
@@ -5653,7 +5722,7 @@ function renderFabricFloor(){
   var capTotal = cap ? cap.reduce(function(a2, v){ return a2 + v; }, 0) : 0;
   var days = Object.keys(act).length;
   els.fabKpis.innerHTML = [
-    ["Knitting capacity", fmtInt(capTotal), CAPACITY.fabricDays
+    ["Fabric Delivery Capacity", fmtInt(capTotal), CAPACITY.fabricDays
       ? "kg from the Capacity sheet, the whole mill" : "no fabric capacity in the Capacity sheet"],
     ["Planned InHouse", fmtInt(planTotal), "kg the EWO plan asks for over these days"],
     ["Fresh delivered", fmtInt(actTotal), fmtInt(days) + " day" + (days === 1 ? "" : "s") + " with a delivery"],
@@ -5706,17 +5775,10 @@ function renderSewFloor(){
     h.textContent = a.replace("{g}", word);
   });
 
-  if(!rows.length){
-    ["sewCapChart", "sewEffChart"].forEach(destroyChart);
-    Object.keys(charts).forEach(function(id){ if(id.indexOf("sewU_") === 0) destroyChart(id); });
-    els.sewKpis.innerHTML = "";
-    els.sewUnitGrid2.innerHTML = "";
-    els.sewUnitTable.innerHTML = '<tbody><tr><td class="empty-note">'
-      + 'No sewing day falls inside this filter.</td></tr></tbody>';
-    els.sewHint.textContent = "The sewing sheet has " + fmtInt(SEW.length)
-      + " line-days, none of them inside the current filter.";
-    return;
-  }
+  /* No sewing recorded inside the window is not a reason to draw nothing.
+     A reader asking about next month wants to see the plan that is coming and
+     how much of it is already covered; the only thing a future window cannot
+     have is a line of work done on those days. */
 
   // ---- what the floor did, bucketed ----
   var avail = {}, util = {}, prod = {}, lost = {}, pieces = {};
@@ -5742,7 +5804,7 @@ function renderSewFloor(){
   var capSeries = capacitySeries(keys, g, wantKeys);
   /* Each order's output laid against its own plan days, so work done early
      shows as the plan day it covered. */
-  var sewDone = sewDoneByOrder(rows);
+  var sewDone = sewDoneByOrder(sewAllInScope());
   var pd = planAndDone(filtered, "Adjusted sew start", "Adjusted sew end", "FR hour", sewDone, g, win);
   capPlanActualChart("sewCapChart", keys, g, capSeries,
     keys.map(function(k){ return pd.plan[k] || 0; }),
@@ -5772,17 +5834,30 @@ function renderSewFloor(){
   }
 
   // ---- the same chart, one per unit ----
+  /* Keyed on the unit's letters alone. The Capacity sheet and the sewing
+     sheet do not always spell a unit the same way -- a space, a capital --
+     and the list of units to show is built from the Capacity sheet's
+     spelling. Keyed on the raw string, a unit whose two sheets disagreed
+     found nothing here: its rows were dropped from the table and from the
+     Actual production total, which is why that figure read low. */
   var byUnit = {};
   rows.forEach(function(s){
-    var u = byUnit[s.unit] || (byUnit[s.unit] = { avail: 0, util: 0, prod: 0, lost: 0, pcs: 0,
-                                                  days: {}, sewers: 0, helpers: 0, rows: 0 });
+    var uk = unitKey(s.unit);
+    var u = byUnit[uk] || (byUnit[uk] = { avail: 0, util: 0, prod: 0, lost: 0, pcs: 0,
+                                          days: {}, sewers: 0, helpers: 0, rows: 0,
+                                          pcsWorkers: 0 });
     u.avail += s.availMin; u.util += s.utilMin; u.prod += s.prodMin;
     u.lost += s.lostMin; u.pcs += s.pcs; u.rows++;
     u.sewers += s.sewers; u.helpers += s.people - s.sewers;
+    /* The manning behind the pieces, which is not the manning behind the
+       hours: a row that is not the day's final output lends its minutes to
+       the floor's total but has no finished garments to its name. */
+    if(s.isFinal) u.pcsWorkers += s.people;
     u.days[s.d] = true;
   });
 
   var units = sewUnits(rows);
+  var allSew = sewAllInScope();
   Object.keys(charts).forEach(function(id){ if(id.indexOf("sewU_") === 0) destroyChart(id); });
   var unitPlan = {}, unitAct = {}, unitCap = {};
   units.forEach(function(u, i){
@@ -5817,8 +5892,11 @@ function renderSewFloor(){
       var k = bucketKey(s.d, g);
       a[k] = (a[k] || 0) + hrs(s.prodMin);
     });
+    /* The line is the window's own work; the green is all this unit has ever
+       produced against these orders, laid on the days it was planned for. */
+    var mineAll = allSew.filter(function(s){ return unitKey(s.unit) === unitKey(u); });
     var upd = planAndDone(mine, "Adjusted sew start", "Adjusted sew end", "FR hour",
-                          sewDoneByOrder(mineRows), g, win);
+                          sewDoneByOrder(mineAll), g, win);
     var kk = CAPACITY.unitKeys[unitKey(u)] ? [unitKey(u)] : null;
     capPlanActualChart("sewU_" + i, keys, g, kk ? capacitySeries(keys, g, kk) : null,
       keys.map(function(k){ return upd.plan[k] || 0; }),
@@ -5835,7 +5913,7 @@ function renderSewFloor(){
   function cells(label, v, capH, planH, actH){
     var days = v ? Object.keys(v.days).length : 0;
     var people = v && v.rows ? (v.sewers + v.helpers) / v.rows : 0;
-    var workers = v && v.rows ? v.sewers + v.helpers : 0;
+    var workers = v ? v.pcsWorkers : 0;
     return '<td>' + esc(label) + '</td>'
       + '<td class="num">' + fmtInt(days) + '</td>'
       + '<td class="num">' + fmtInt(capH) + '</td>'
@@ -5851,16 +5929,18 @@ function renderSewFloor(){
       + '<td class="num">' + (workers ? fmt1(v.pcs / workers) : "0") + '</td>';
   }
   var body = units.map(function(u){
-    return '<tr>' + cells(u, byUnit[u], unitCap[u], unitPlan[u], unitAct[u]) + '</tr>';
+    return '<tr>' + cells(u, byUnit[unitKey(u)], unitCap[u], unitPlan[u], unitAct[u]) + '</tr>';
   }).join("");
-  var tot = { avail: 0, util: 0, prod: 0, lost: 0, pcs: 0, sewers: 0, helpers: 0, rows: 0, days: {} };
+  var tot = { avail: 0, util: 0, prod: 0, lost: 0, pcs: 0, sewers: 0, helpers: 0, rows: 0,
+               days: {}, pcsWorkers: 0 };
   var totCap = 0, totPlan = 0, totAct = 0;
   units.forEach(function(u){
-    var v = byUnit[u];
+    var v = byUnit[unitKey(u)];
     totCap += unitCap[u]; totPlan += unitPlan[u]; totAct += unitAct[u];
     if(!v) return;
     tot.avail += v.avail; tot.util += v.util; tot.prod += v.prod; tot.lost += v.lost;
     tot.pcs += v.pcs; tot.sewers += v.sewers; tot.helpers += v.helpers; tot.rows += v.rows;
+    tot.pcsWorkers += v.pcsWorkers;
     Object.keys(v.days).forEach(function(d){ tot.days[d] = true; });
   });
   /* "Listed", not "all": this table carries every unit the Capacity sheet
@@ -5873,26 +5953,41 @@ function renderSewFloor(){
   // ---- the tiles ----
   var capTotal = capSeries ? capSeries.reduce(function(a, v){ return a + v; }, 0) : 0;
   var planTotal = keys.reduce(function(a, k){ return a + (planAt[k] || 0); }, 0);
+  /* Capacity for the days the floor actually recorded, which is the only
+     capacity the recorded manning can be measured against. Against the whole
+     chart -- months of capacity beside six days of work -- the percentage
+     was arithmetic without a meaning. */
+  var recKeys = Object.keys(avail).map(Number).sort(function(a, b){ return a - b; });
+  var capRec = recKeys.length ? capacitySeries(recKeys, g, wantKeys) : null;
+  var capRecTotal = capRec ? capRec.reduce(function(a, v){ return a + v; }, 0) : 0;
+  var daysWorked = Object.keys(tot.days).length;
+  var span = "across the " + fmtInt(keys.length) + " "
+    + (g === "day" ? "day" : (g === "week" ? "week" : "month")) + (keys.length === 1 ? "" : "s")
+    + " on screen";
   var tiles = [
     ["Sewing capacity", fmtInt(capTotal), CAPACITY.days
-      ? "hours from the Capacity sheet, for the units these orders belong to"
+      ? "hours from the Capacity sheet " + span
       : "no Capacity sheet in the EWO workbook"],
-    ["Planned load", fmtInt(planTotal), "hours the EWO plan asks for over the same days"],
-    ["Actual production", fmtInt(hrs(tot.prod)), fmtInt(tot.pcs) + " pieces, "
-      + fmtInt(Object.keys(tot.days).length) + " working days"],
-    ["Efficiency", pct(tot.prod, tot.avail) + "%", "produced hours against available hours"],
-    ["Capacity use", capTotal ? pct(hrs(tot.avail), capTotal) + "%" : "n/a",
-      "available hours against the Capacity sheet"],
+    ["Planned load", fmtInt(planTotal), "hours the EWO plan asks for " + span],
+    ["Actual production", fmtInt(hrs(tot.prod)), fmtInt(tot.pcs) + " pieces over "
+      + fmtInt(daysWorked) + " recorded working day" + (daysWorked === 1 ? "" : "s")],
+    ["Efficiency", pct(tot.prod, tot.avail) + "%", "produced against available, on those days"],
+    ["Capacity use", capRecTotal ? pct(hrs(tot.avail), capRecTotal) + "%" : "n/a",
+      "manned against the Capacity sheet, on those days"],
     ["Lost time", fmtInt(hrs(tot.lost)), tot.avail ? pct(tot.lost, tot.avail) + "% of available" : "none recorded"]
   ];
   els.sewKpis.innerHTML = tiles.map(function(t){
     return '<div class="kpi"><div class="label">' + esc(t[0]) + '</div><div class="value">' + esc(t[1])
       + '</div><div class="foot">' + esc(t[2]) + '</div></div>'; }).join("");
 
-  els.sewHint.textContent = "From the sew sheet: " + fmtInt(rows.length) + " line-days across "
-    + fmtInt(Object.keys(byUnit).length) + " unit" + (Object.keys(byUnit).length === 1 ? "" : "s")
-    + ", " + fmtDate(lo) + " to " + fmtDate(hi)
-    + ". Hours throughout; the sheet's minutes divided by 60.";
+  els.sewHint.textContent = rows.length
+    ? ("From the sew sheet: " + fmtInt(rows.length) + " line-days across "
+       + fmtInt(Object.keys(byUnit).length) + " unit" + (Object.keys(byUnit).length === 1 ? "" : "s")
+       + ", " + fmtDate(lo) + " to " + fmtDate(hi)
+       + ". Hours throughout; the sheet's minutes divided by 60.")
+    : ("No sewing recorded in this window, so there is no actual line. The plan is still"
+       + " drawn, and the green part of it is what these orders have produced on other days."
+       + " The sheet holds " + fmtInt(SEW.length) + " line-days in all.");
   els.sewCapHint.textContent = "The blue band is the Capacity sheet in the EWO workbook. The bar is the"
     + " EWO plan for each day, green for the part the floor has produced and gold for the part still"
     + " owed. The line is what actually came off the floor, which can run past the plan.";
